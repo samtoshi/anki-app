@@ -15,6 +15,7 @@ import { localMessage, aiMessage } from './dailymsg.js';
 import { CloudSync, loadFirebase, signInGoogle, signOut, loadContent, roleOf } from './cloud.js';
 import { appCheckSiteKey } from './firebase-config.js';
 import { activeGoals, goalPlan, goalQueue, goalMode, SIT_MAX } from './goal.js';
+import { socialHtml, unitsHtml, scoresHtml, summarize } from './achieve.js';
 
 const $app = document.getElementById('app');
 const store = new Store();
@@ -293,6 +294,7 @@ function viewHome() {
       <a class="btn big soft" href="#/review">📝 テスト前見直し</a>
       ${(() => { const n = mistakeCards().length; return n ? `<a class="btn big soft" href="#/mistakes" id="homeMistakes">🔁 まちがい復習（${n}まい）</a>` : ''; })()}
       ${testsBtnHtml('homeTests')}
+      <a class="btn big soft" href="#/achieve" id="homeAchieve">🗾 達成マップ（タイルで見る）</a>
       ${confirmMode() ? '' : '<button class="btn soft mini" id="confirmOn">🔍 確認モード（記録しないで試す・パパ／ママ用）</button>'}
     </section>
     <section>
@@ -1238,10 +1240,55 @@ function recentLogHtml(slog) {
 function viewProgress() {
   $app.innerHTML = `
     <header class="bar-top"><h1>📊 進み具合</h1></header>
+    ${achieveLinksHtml()}
     ${progressHtml(stats())}
     ${recentLogHtml(store.data.slog)}
     <p class="small">☁️ 記録はクラウドにも保存されていて、ママのスマホからいつでも見られます。</p>
     ${nav('progress')}`;
+}
+
+// ---------- 達成マップ（タイル）・塾テスト ----------
+function achieveLinksHtml() {
+  return `<div class="ach-links"><a class="btn soft" href="#/achieve">🗾 達成マップ</a>${CONTENT?.manifest?.scores?.tests?.length ? '<a class="btn soft" href="#/achieve/score">📈 塾テスト</a>' : ''}</div>`;
+}
+/** 塾テストのページに出す、カードの記録から作る学習のポイント */
+function cardPoints(src) {
+  const out = [];
+  const st = computeStats(DECKS, src);
+  const weak = (st.units || []).filter((u) => u.weak > 0 && !u.plain).sort((a, b) => b.weak - a.weak).slice(0, 3);
+  if (weak.length) out.push({ k: 'card', icon: '🃏', html: `カードで苦手が多い回：${weak.map((u) => `${esc(u.emoji)}${esc(u.deckName)} 第${u.kai}回「${esc(u.name)}」（苦手 ${u.weak}）`).join('、')}` });
+  const td = deckById('tests');
+  if (td) {
+    const by = {};
+    for (const u of td.units) { const k = (String(u.name || '').match(/^(社会|理科|算数|国語|漢字)/) || [, 'そのほか'])[1]; (by[k] = by[k] || []).push(...(u.cards || [])); }
+    const parts = Object.entries(by).map(([k, cs]) => { const s = summarize(cs, src.states || {}); return `${esc(k)} ${s.total}問（覚えた ${s.c[3]}）`; });
+    if (parts.length) out.push({ k: 'card', icon: '📋', html: `テストのまちがい：${parts.join('・')}` });
+  }
+  return out;
+}
+function viewAchieve(tab = '') {
+  const tabs = [{ k: 'shakai', label: '🗾 社会' }, ...DECKS.filter((d) => !['shakai', 'nyushi-rekishi'].includes(d.id)).map((d) => ({ k: d.id, label: `${d.emoji} ${d.name}` }))];
+  if (CONTENT?.manifest?.scores?.tests?.length) tabs.push({ k: 'score', label: '📈 塾テスト' });
+  if (!tabs.some((t) => t.k === tab)) tab = 'shakai';
+  const render = (src) => {
+    const states = src.states || {};
+    let body;
+    if (tab === 'score') body = scoresHtml({ scores: CONTENT.manifest.scores, decks: DECKS, states, extra: cardPoints(src) });
+    else if (tab === 'shakai') body = socialHtml({ decks: DECKS, themes: CONTENT.manifest.themes || [], states });
+    else body = unitsHtml(deckById(tab), states);
+    const open = [...document.querySelectorAll('#achBody details[open]')].map((e) => e.dataset.k || '');
+    $app.innerHTML = `${confirmBanner()}<header class="bar-top"><a href="${isParentRole() ? '#/' : '#/progress'}" class="back">‹</a><h1>${tab === 'score' ? '📈 塾テスト' : '🗾 達成マップ'}</h1></header>
+      <div class="chips ach-tabs">${tabs.map((t) => `<a class="chip ${t.k === tab ? 'on' : ''}" href="#/achieve/${t.k}">${esc(t.label)}</a>`).join('')}</div>
+      <div id="achBody" class="ach ${tab === 'score' ? 'score' : ''}">${body}</div>
+      ${nav(isParentRole() ? 'achieve' : 'progress')}`;
+    document.querySelectorAll('#achBody details').forEach((e, i) => { e.dataset.k = String(i); if (open.includes(String(i))) e.open = true; });
+    bindConfirmOff();
+    const on = document.querySelector('.ach-tabs .chip.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+  if (isParentRole()) {
+    if (LIVE) render(LIVE); else $app.innerHTML = '<p class="loading">よみこみ中…</p>';
+    cloud.watch((src) => { LIVE = src; if ((location.hash || '').startsWith('#/achieve')) render(src); }).then((u) => { unwatch = u; }).catch(() => {});
+  } else render(store.statsSource());
 }
 
 async function viewLive() {
@@ -1257,6 +1304,7 @@ async function viewLive() {
       const last = lastN >= 0 ? (() => { const [y, m, d] = dayToISO(lastN).split('-'); return `${+m}月${+d}日`; })() : '';
       LIVE = src;
       box.innerHTML = `<p class="snap-time">${last ? `最後に勉強した日 ${esc(last)}` : 'まだ記録がありません'}</p>
+        ${achieveLinksHtml()}
         ${src.dmsg && src.dmsg.day === dayIndex() ? sceneHtml(sceneFor(dayIndex(), new Date().getMonth() + 1), esc(src.dmsg.text)) : ''}
         ${src.game ? gameHeaderHtml(src.game, src.daily) : ''}
         <section class="form"><h2 class="sec">📅 勉強カレンダー</h2>${calendarHtml(src.daily, src.slog || {})}</section>
@@ -1562,7 +1610,7 @@ function renderCloudBox() {
 
 function nav(active) {
   const item = (k, href, icon, label) => `<a href="${href}" class="${active === k ? 'on' : ''}"><span>${icon}</span>${label}</a>`;
-  if (isParentRole()) return `<nav class="tabbar">${item('progress', '#/', '📊', '進み具合')}${item('rewards', '#/rewards', '🎁', '達成シール')}${item('cards', '#/cards', '🔍', 'カード')}${item('settings', '#/settings', '⚙️', 'せってい')}</nav>`;
+  if (isParentRole()) return `<nav class="tabbar">${item('progress', '#/', '📊', '進み具合')}${item('achieve', '#/achieve', '🗾', '達成マップ')}${item('rewards', '#/rewards', '🎁', '達成シール')}${item('cards', '#/cards', '🔍', 'カード')}${item('settings', '#/settings', '⚙️', 'せってい')}</nav>`;
   return `<nav class="tabbar">${item('home', '#/', '🏠', 'ホーム')}${item('review', '#/review', '📝', '見直し')}${item('rewards', '#/rewards', '🎁', '達成シール')}${item('progress', '#/progress', '📊', '進み具合')}${item('settings', '#/settings', '⚙️', 'せってい')}</nav>`;
 }
 
@@ -1584,6 +1632,7 @@ async function route() {
       case 'rewards': return viewRewards();
     case 'mistakes': return viewMistakes();
       case 'cards': return viewCards();
+      case 'achieve': return viewAchieve(parts[1] || '');
       case 'deck': return viewDeck(parts[1], parts[2] || '');
       case 'study': case 'cram': return startSession([parts[1]], parts[2] || '', true);
       default: return viewLive();
@@ -1602,6 +1651,7 @@ async function route() {
     }
     case 'mistakes': return viewMistakes();
     case 'progress': return viewProgress();
+    case 'achieve': return viewAchieve(parts[1] || '');
     case 'rewards': return viewRewards();
     case 'settings': return viewSettings();
     case 'live': return viewLive();
