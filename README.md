@@ -34,6 +34,7 @@ npm test                 # 復習スケジュール・同期のマージ・苦�
 | `js/merge.js` | 端末どうしの記録のマージ |
 | `js/stats.js` / `js/review.js` | 進み具合の集計・苦手の判定 |
 | `js/handwriting.js` / `js/recognize.js` / `js/grade.js` | 手書き・読み取り・1文字ずつの答え合わせ |
+| `js/calcpad.js` | 計算メモ：`calc: true` のカード（今は理科だけ・`CALC_DECKS`）で、問題の下に指・ペンで書ける欄と「けす」。採点には使わない。答えを見ても残り、次のカードで消える |
 | `js/achieve.js` / `js/japanmap.js` | 達成マップ（タイル・日本地図・年表）と塾テストの画面（地図は Natural Earth のパブリックドメインのデータ） |
 | `js/firebase-config.js` | Firebase の設定値（Web アプリ用の公開される前提の値） |
 

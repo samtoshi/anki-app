@@ -528,3 +528,14 @@ small { font-size: .78em; color: var(--mute); font-weight: normal; }
 .sc-table td b { display: block; font-size: 14px; }
 .sc-table td small { display: block; font-size: 11px; }
 .sc-table tbody th { text-align: left; font-size: 12px; }
+
+/* ---------- 計算メモ（理科の計算問題） ---------- */
+.calc { margin: 12px 0 0; background: #fff; border-radius: 22px; border: 2px dashed #cfe3f5; padding: 8px 10px 10px; }
+.calc-h { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.calc-note { display: block; margin: 2px 2px 0; color: #8a7f99; font-size: 12px; }
+.calc-btns { display: flex; gap: 6px; margin-left: auto; }
+.calc-btns .btn.mini { min-height: 40px; padding: 6px 12px; }
+.calc-area { margin-top: 6px; border-radius: 14px; background: #fcfdff; border: 2px solid #e4eef8; overflow: hidden; touch-action: none; }
+.calc-area canvas { display: block; touch-action: none; }
+.calc.folded .calc-area { display: none; }
+.calc.folded .calc-note { display: none; }

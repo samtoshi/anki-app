@@ -16,6 +16,7 @@ import { CloudSync, loadFirebase, signInGoogle, signOut, loadContent, roleOf } f
 import { appCheckSiteKey } from './firebase-config.js';
 import { activeGoals, goalPlan, goalQueue, goalMode, SIT_MAX } from './goal.js';
 import { socialHtml, unitsHtml, scoresHtml, summarize } from './achieve.js';
+import { CalcPad, wantsCalc } from './calcpad.js';
 
 const $app = document.getElementById('app');
 const store = new Store();
@@ -635,6 +636,7 @@ function renderCard() {
   if (!s) return go('#/');
   stopMedia(s);
   if (s.pad) { s.pad.destroy(); s.pad = null; }
+  if (s.calc) { s.calc.destroy(); s.calc = null; } // 計算メモは次のカードで消える
   if (s.i >= s.items.length) return renderDone();
   const { card, deck } = s.items[s.i];
   // 「書いて答える」カード（四字熟語など）は、手書きを OFF にしていない限り、スマホでも手書きにする
@@ -656,7 +658,7 @@ function renderCard() {
     </header>
     ${s.confirm ? '<div class="confirm-banner slim">🔍 確認モード（記録しないよ）</div>' : ''}
     <div class="study-grid">
-      <main class="card-wrap"><div class="card" id="card" style="--c:${deck.color}"></div></main>
+      <main class="card-wrap"><div class="card" id="card" style="--c:${deck.color}"></div>${wantsCalc(card, deck) ? '<section class="calc" id="calcBox"></section>' : ''}</main>
       ${hw ? '<section class="pad" id="pad"></section>' : ''}
     </div>
     <footer class="study-bottom" id="bottom"></footer>
@@ -675,6 +677,8 @@ function renderCard() {
       },
     });
   }
+  // 計算が必要なカード（card.calc）：問題の下に計算メモ。答えを見ているあいだも残り、次のカードで消える
+  if (wantsCalc(card, deck)) s.calc = new CalcPad($('#calcBox'));
   renderFace();
   renderBottom();
   // 社会・理科は、カードが出たら問題を読み上げる（1枚ずつ。前の読み上げは stopMedia で止めてある）
@@ -1621,7 +1625,7 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 async function route() {
   const h = location.hash || '#/';
   if (unwatch) { try { unwatch(); } catch {} unwatch = null; }
-  if (session) { stopMedia(session); if (session.pad) session.pad.destroy(); }
+  if (session) { stopMedia(session); if (session.pad) session.pad.destroy(); if (session.calc) session.calc.destroy(); }
   session = null;
   if (!USER || !DECKS.length) return viewLogin();
   const parts = h.slice(2).split('/').map(decodeURIComponent);
