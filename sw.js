@@ -1,5 +1,5 @@
 // オフラインでも使えるようにするサービスワーカー
-const VERSION = 'v32';
+const VERSION = 'v33';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/app.js', 'js/srs.js', 'js/store.js', 'js/sync.js', 'js/stats.js',
@@ -10,7 +10,8 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open('shell-' + VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => !k.endsWith('-' + VERSION)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // 同じサイト（samtoshi.github.io）の別アプリ（英語フレーズ：ep- ではじまる名前）のキャッシュは消さない。このアプリの shell-／sdk- だけ
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => /^(shell|sdk)-/.test(k) && !k.endsWith('-' + VERSION)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
